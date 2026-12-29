@@ -1,0 +1,58 @@
+<div class="detail-card">
+    <div class="detail-card-title">Assignment</div>
+    <p>
+        {% if row['user_id'] %}
+            Checked out to <strong>{{ row['user_id__label'] }}</strong>
+        {% else %}
+            <span class="muted">Not checked out.</span>
+        {% endif %}
+    </p>
+
+    {% if can_write(entity) %}
+    <div class="inline-forms">
+        <form action="{{ url_for('checkout_item', entity=entity, item_id=row['id']) }}" method="POST" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <select name="user_id" required aria-label="User">
+                <option value="">Choose a user...</option>
+                {% for value, label in user_options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+            <input type="text" name="note" placeholder="Note (optional)" aria-label="Note">
+            <button type="submit" class="btn-primary">Check out</button>
+        </form>
+        {% if row['user_id'] %}
+        <form action="{{ url_for('checkin_item', entity=entity, item_id=row['id']) }}" method="POST" class="inline-form">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-secondary">Check in</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if assignments %}
+    <table class="data-table history-table">
+        <thead><tr><th>User</th><th>From</th><th>To</th><th>By</th><th>Note</th></tr></thead>
+        <tbody>
+            {% for a in assignments %}
+            <tr>
+                <td>{{ a['who'] }}</td>
+                <td>{{ a['assigned_at'] }}</td>
+                <td>{{ a['returned_at'] or 'current' }}</td>
+                <td>{{ a['by_login'] }}</td>
+                <td>{{ a['note'] or '' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</div>
+
+{% if finance %}
+<div class="detail-card">
+    <div class="detail-card-title">Value</div>
+    <div class="detail-grid">
+        <div class="detail-item"><span class="detail-label">Purchase cost</span><span class="detail-value">{{ '%.2f'|format(finance.cost) }}</span></div>
+        <div class="detail-item"><span class="detail-label">Accumulated depreciation</span><span class="detail-value">{{ '%.2f'|format(finance.accumulated) }} ({{ (finance.ratio * 100)|round|int }}%)</span></div>
+        <div class="detail-item"><span class="detail-label">Current value</span><span class="detail-value">{{ '%.2f'|format(finance.value) }}</span></div>
+    </div>
+</div>
+{% endif %}

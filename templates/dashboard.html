@@ -1,0 +1,93 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Dashboard</h1>
+    <div class="header-actions">
+        <a href="{{ url_for('create_item', entity='ticket') }}" class="btn-primary">+ New ticket</a>
+    </div>
+</div>
+
+{% if asset_counts is defined %}
+<div class="stat-row">
+    {% for e, n in asset_counts %}
+    <a href="{{ url_for('list_items', entity=e) }}" class="stat-card stat-link">
+        <span class="stat-value">{{ n }}</span>
+        <span class="stat-label">{{ e.plural }}</span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="stat-row">
+    {% for num, name, n in ticket_counts %}
+    <a href="{{ url_for('list_items', entity='ticket', status=num) }}" class="stat-card stat-link">
+        <span class="stat-value">{{ n }}</span>
+        <span class="stat-label">Tickets · {{ name }}</span>
+    </a>
+    {% endfor %}
+</div>
+
+<div class="dash-grid">
+    <div class="detail-card">
+        <div class="detail-card-title">Open tickets by priority</div>
+        <ul class="related-list">
+            {% for t in recent_tickets %}
+            <li>
+                <span class="status-badge priority-{{ t['priority'] }}">{{ choice_label(ticket_entity.by_name['priority'], t['priority']) }}</span>
+                <a href="{{ url_for('show_item', entity='ticket', item_id=t['id']) }}">{{ t['title'] }}</a>
+                <span class="muted">{{ choice_label(ticket_entity.by_name['status'], t['status']) }}</span>
+            </li>
+            {% else %}
+            <li class="muted">No open tickets.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    {% if by_state is defined %}
+    <div class="detail-card">
+        <div class="detail-card-title">Computers by status</div>
+        {% set biggest = (by_state|map(attribute='n')|max) if by_state else 1 %}
+        {% for s in by_state %}
+        <div class="bar-row">
+            <span class="bar-label">{{ s['name'] }}</span>
+            <span class="bar"><span class="bar-fill" style="width: {{ (s['n'] / biggest * 100)|round|int }}%"></span></span>
+            <span class="bar-value">{{ s['n'] }}</span>
+        </div>
+        {% else %}
+        <p class="muted">No computers yet.</p>
+        {% endfor %}
+    </div>
+
+    <div class="detail-card">
+        <div class="detail-card-title">Warranties ending within 90 days</div>
+        <ul class="related-list">
+            {% for a in warranties %}
+            <li>
+                <a href="{{ url_for('show_item', entity=a['itemtype'], item_id=a['id']) }}">{{ a['name'] }}</a>
+                <span class="muted">{{ a['warranty_end'] }}</span>
+            </li>
+            {% else %}
+            <li class="muted">None.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="detail-card">
+        <div class="detail-card-title">Licenses expiring within 90 days</div>
+        <ul class="related-list">
+            {% for l in licenses %}
+            <li>
+                <a href="{{ url_for('show_item', entity='license', item_id=l['id']) }}">{{ l['name'] }}</a>
+                <span class="muted">{{ l['expire_date'] }}</span>
+            </li>
+            {% else %}
+            <li class="muted">None.</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

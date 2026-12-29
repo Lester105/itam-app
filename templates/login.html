@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Log in{% endblock %}
+
+{% block auth %}
+<form method="POST" class="form-card auth-card">
+    <div class="sidebar-brand auth-brand">
+        <span class="brand-mark">IT</span>
+        <span class="brand-name">Asset Manager</span>
+    </div>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-group">
+        <label for="login">Login</label>
+        <input id="login" name="login" type="text" autofocus required>
+    </div>
+    <div class="form-group">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required>
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn-primary">Log in</button>
+    </div>
+</form>
+{% endblock %}

@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% from '_cell.html' import render with context %}
+
+{% block title %}{{ entity.plural }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>{{ entity.plural }} <span class="count">{{ total }}</span></h1>
+
+    <div class="header-actions">
+        <a href="{{ url_for('list_items', entity=entity, export='csv', **args) }}" class="btn-secondary">Export CSV</a>
+        {% if bulk_options %}
+        <a href="{{ url_for('import_upload', entity=entity) }}" class="btn-secondary">Import CSV</a>
+        {% endif %}
+        {% if can_write(entity) or entity.key == 'ticket' %}
+        <a href="{{ url_for('create_item', entity=entity) }}" class="btn-primary">+ New {{ entity.label|lower }}</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if entity.key == 'ticket' %}
+<div class="view-toggle tabs" role="group" aria-label="Ticket status">
+    <a href="{{ url_for('list_items', entity=entity, **dict(args, status='')) }}"
+       class="view-toggle-option {{ 'active' if not status else '' }}">All</a>
+    <a href="{{ url_for('list_items', entity=entity, **dict(args, status='open')) }}"
+       class="view-toggle-option {{ 'active' if status == 'open' else '' }}">Open</a>
+    {% for num, name in TICKET_STATUSES %}
+    <a href="{{ url_for('list_items', entity=entity, **dict(args, status=num)) }}"
+       class="view-toggle-option {{ 'active' if status == num|string else '' }}">{{ name }}</a>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="toolbar">
+    <div class="view-toggle" role="group" aria-label="Change view">
+        <a href="{{ url_for('list_items', entity=entity, **dict(args, view='general')) }}"
+           class="view-toggle-option {{ 'active' if view == 'general' else '' }}">General view</a>
+        <a href="{{ url_for('list_items', entity=entity, **dict(args, view='detailed')) }}"
+           class="view-toggle-option {{ 'active' if view == 'detailed' else '' }}">Detailed view</a>
+    </div>
+
+    <form method="GET" class="filter-form">
+        <input type="hidden" name="view" value="{{ view }}">
+        {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+        <input type="text" name="q" placeholder="Search {{ entity.plural|lower }}..." value="{{ q }}">
+
+        {% for name in entity.filters %}
+        <select name="{{ name }}" onchange="this.form.submit()" aria-label="{{ column_label(entity, name) }}">
+            <option value="">All {{ column_label(entity, name)|lower }}</option>
+            {% for value, label in filter_options[name] %}
+            <option value="{{ value }}" {{ 'selected' if filter_values[name] == value|string else '' }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        {% endfor %}
+
+        <button type="submit" class="btn-secondary">Filter</button>
+    </form>
+</div>
+
+{% macro table(wide) %}
+<table class="data-table {{ 'data-table-detailed' if wide else '' }}">
+    <thead>
+        <tr>
+            {% if bulk_options %}<th><input type="checkbox" id="select-all" aria-label="Select all on this page"></th>{% endif %}
+            {% for name in columns %}
+            <th>
+                <a class="sort-link" href="{{ url_for('list_items', entity=entity, **dict(args, sort=name, dir='desc' if sort == name and direction == 'ASC' else 'asc')) }}">
+                    {{ column_label(entity, name) }}{% if sort == name %} {{ '▲' if direction == 'ASC' else '▼' }}{% endif %}
+                </a>
+            </th>
+            {% endfor %}
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+        <tr>
+            {% if bulk_options %}<td><input type="checkbox" name="ids" value="{{ row['id'] }}" form="bulk-form" aria-label="Select {{ row['name'] }}"></td>{% endif %}
+            {% for name in columns %}
+            <td>
+                {% if loop.first %}
+                <a href="{{ url_for('show_item', entity=entity, item_id=row['id']) }}">{{ render(entity, row, name) if cell(entity, row, name) != '' else row['id'] }}</a>
+                {% else %}
+                {{ render(entity, row, name) }}
+                {% endif %}
+            </td>
+            {% endfor %}
+            <td class="actions-cell">
+                <a href="{{ url_for('show_item', entity=entity, item_id=row['id']) }}">View</a>
+                {% if can_write(entity) %}
+                <a href="{{ url_for('edit_item', entity=entity, item_id=row['id']) }}">Edit</a>
+                <form action="{{ url_for('delete_item', entity=entity, item_id=row['id']) }}" method="POST"
+                      onsubmit="return confirm('Delete this {{ entity.label|lower }}?');">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <button type="submit" class="link-danger">Delete</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ columns|length + 2 }}" class="empty-row">No {{ entity.plural|lower }} found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
+{% if view == 'detailed' %}
+<div class="table-scroll">{{ table(true) }}</div>
+{% else %}
+{{ table(false) }}
+{% endif %}
+
+{% if bulk_options and rows %}
+<form id="bulk-form" action="{{ url_for('bulk_action', entity=entity) }}" method="POST" class="bulk-bar">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+    <span class="muted">With selected:</span>
+    <select name="action" id="bulk-action" aria-label="Action">
+        <option value="">Choose an action...</option>
+        {% for name in bulk_options %}
+        <option value="{{ name }}">Set {{ column_label(entity, name)|lower }}</option>
+        {% endfor %}
+        <option value="delete">Delete</option>
+    </select>
+    {% for name, options in bulk_options.items() %}
+    <select name="value" data-for="{{ name }}" hidden disabled aria-label="{{ column_label(entity, name) }}">
+        <option value="">— clear —</option>
+        {% for value, label in options %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+    {% endfor %}
+    <button type="submit" class="btn-secondary">Apply</button>
+</form>
+<script>
+(function () {
+    var form = document.getElementById('bulk-form');
+    var action = document.getElementById('bulk-action');
+    var values = form.querySelectorAll('select[data-for]');
+    action.addEventListener('change', function () {
+        values.forEach(function (s) {
+            var on = s.dataset.for === action.value;
+            s.hidden = !on;
+            s.disabled = !on;
+        });
+    });
+    form.addEventListener('submit', function (e) {
+        if (action.value === 'delete' && !confirm('Delete the selected items?')) { e.preventDefault(); }
+    });
+    var all = document.getElementById('select-all');
+    if (all) {
+        all.addEventListener('change', function () {
+            document.querySelectorAll('input[name=ids]').forEach(function (c) { c.checked = all.checked; });
+        });
+    }
+})();
+</script>
+{% endif %}
+
+{% if pages > 1 %}
+<div class="pagination">
+    {% if page > 1 %}<a class="btn-secondary" href="{{ url_for('list_items', entity=entity, **dict(args, page=page - 1)) }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn-secondary" href="{{ url_for('list_items', entity=entity, **dict(args, page=page + 1)) }}">Next</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

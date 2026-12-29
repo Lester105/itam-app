@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Alerts{% endblock %}
+
+{% macro bucket_list(groups, entity_key) %}
+{% set shown = groups|selectattr(1)|list %}
+{% if shown %}
+    {% for title, rows in shown %}
+    <div class="alert-group">
+        <div class="alert-title {{ 'alert-expired' if title == 'Expired' else '' }}">{{ title }} ({{ rows|length }})</div>
+        <ul class="related-list">
+            {% for r in rows %}
+            <li>
+                <a href="{{ url_for('show_item', entity=r['itemtype'] if entity_key == 'asset' else entity_key, item_id=r['id']) }}">{{ r['label'] }}</a>
+                <span class="muted">{{ r['due'] }} · {{ r['days'] ~ ' days' if r['days'] >= 0 else (-r['days']) ~ ' days ago' }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endfor %}
+{% else %}
+    <p class="muted">Nothing expiring in the next 90 days.</p>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Alerts</h1>
+    <div class="header-actions">
+        <form action="{{ url_for('alert_tickets') }}" method="POST"
+              onsubmit="return confirm('Create a ticket for every warranty ending within 30 days?');">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-primary">Create tickets for warranties ending within 30 days</button>
+        </form>
+    </div>
+</div>
+
+<div class="detail-card">
+    <div class="detail-card-title">Warranties</div>
+    <p class="muted">Items that are retired or disposed are left out. Expired means within the last year.</p>
+    {{ bucket_list(warranties, 'asset') }}
+</div>
+
+<div class="detail-card">
+    <div class="detail-card-title">Software licenses</div>
+    {{ bucket_list(licenses, 'license') }}
+</div>
+
+<div class="detail-card">
+    <div class="detail-card-title">Contracts</div>
+    {{ bucket_list(contracts, 'contract') }}
+</div>
+{% endblock %}

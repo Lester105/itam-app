@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit' if existing_id else 'New' }} {{ entity.label|lower }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>{{ 'Edit' if existing_id else 'New' }} {{ entity.label|lower }}</h1>
+</div>
+
+<form method="POST" class="form-card form-card-wide"
+      action="{{ url_for('edit_item', entity=entity, item_id=existing_id) if existing_id else url_for('create_item', entity=entity) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+    {% for title, fields in entity.sections %}
+    {% set visible = fields|selectattr('readonly', 'false')|rejectattr('staff_only')|list if not staff else fields|selectattr('readonly', 'false')|list %}
+    {% if visible %}
+    <div class="form-section-title">{{ title }}</div>
+    <div class="form-grid">
+        {% for field in visible %}
+        {% set value = item[field.name] %}
+        <div class="form-group {{ 'form-wide' if field.type == 'textarea' else '' }}">
+            <label for="f-{{ field.name }}">{{ field.label }}{% if field.required and field.type != 'password' %} *{% endif %}</label>
+
+            {% if field.type == 'textarea' %}
+                <textarea id="f-{{ field.name }}" name="{{ field.name }}" rows="4"
+                          {{ 'required' if field.required else '' }}>{{ value if value is not none else '' }}</textarea>
+            {% elif field.type == 'choice' %}
+                <select id="f-{{ field.name }}" name="{{ field.name }}">
+                    {% if field.default is none %}<option value="">—</option>{% endif %}
+                    {% for key, text in field.choices %}
+                    <option value="{{ key }}" {{ 'selected' if value is not none and value|string == key|string else '' }}>{{ text }}</option>
+                    {% endfor %}
+                </select>
+            {% elif field.type == 'fk' %}
+                <select id="f-{{ field.name }}" name="{{ field.name }}" {{ 'required' if field.required else '' }}>
+                    <option value="">—</option>
+                    {% for key, text in options[field.name] %}
+                    <option value="{{ key }}" {{ 'selected' if value is not none and value|string == key|string else '' }}>{{ text }}</option>
+                    {% endfor %}
+                </select>
+            {% elif field.type == 'password' %}
+                <input id="f-{{ field.name }}" name="password" type="password" autocomplete="new-password"
+                       {{ 'required' if not existing_id else '' }}
+                       placeholder="{{ 'Leave blank to keep the current password' if existing_id else '' }}">
+            {% else %}
+                <input id="f-{{ field.name }}" name="{{ field.name }}"
+                       type="{{ 'date' if field.type == 'date' else 'number' if field.type == 'number' else 'text' }}"
+                       {{ 'step=any' if field.type == 'number' else '' }}
+                       value="{{ value if value is not none else '' }}"
+                       {{ 'required' if field.required else '' }}>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endfor %}
+
+    <div class="form-actions">
+        <button type="submit" class="btn-primary">{{ 'Save' if existing_id else 'Create' }}</button>
+        <a href="{{ url_for('show_item', entity=entity, item_id=existing_id) if existing_id else url_for('list_items', entity=entity) }}" class="btn-secondary">Cancel</a>
+    </div>
+</form>
+{% endblock %}

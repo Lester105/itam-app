@@ -1,0 +1,18 @@
+{# Renders one value of a record: badges for status/priority, links for foreign keys. #}
+{% macro render(entity, row, name) %}
+    {%- set text = cell(entity, row, name) -%}
+    {%- set url = cell_url(entity, row, name) -%}
+    {%- if text == '' or text is none -%}
+        —
+    {%- elif entity.key == 'ticket' and name == 'status' -%}
+        <span class="status-badge ticket-status-{{ row['status'] }}">{{ text }}</span>
+    {%- elif name == 'priority' -%}
+        <span class="status-badge priority-{{ row['priority'] }}">{{ text }}</span>
+    {%- elif name == 'state_id' -%}
+        <span class="status-badge status-{{ text|lower|replace(' ', '-') }}">{{ text }}</span>
+    {%- elif url -%}
+        <a href="{{ url }}">{{ text }}</a>
+    {%- else -%}
+        {{ text }}
+    {%- endif -%}
+{% endmacro %}

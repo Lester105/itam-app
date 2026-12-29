@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from '_cell.html' import render with context %}
+
+{% block title %}{{ record_title(entity, row) }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>
+        <a href="{{ url_for('list_items', entity=entity) }}" class="crumb">{{ entity.plural }}</a>
+        / {{ record_title(entity, row) }}
+        {% if entity.key == 'ticket' %}<span class="status-badge ticket-status-{{ row['status'] }}">{{ cell(entity, row, 'status') }}</span>{% endif %}
+    </h1>
+
+    <div class="header-actions">
+        {% if entity.table == 'assets' %}
+            {% if entity.key == 'computer' %}
+            <a href="{{ url_for('create_item', entity='monitor', parent_id=row['id']) }}" class="btn-secondary">+ Monitor</a>
+            <a href="{{ url_for('create_item', entity='peripheral', parent_id=row['id']) }}" class="btn-secondary">+ Peripheral</a>
+            {% endif %}
+            <a href="{{ url_for('create_item', entity='ticket', asset_id=row['id']) }}" class="btn-secondary">+ Ticket</a>
+        {% endif %}
+        {% if can_write(entity) %}
+        <a href="{{ url_for('edit_item', entity=entity, item_id=row['id']) }}" class="btn-primary">Edit</a>
+        <form action="{{ url_for('delete_item', entity=entity, item_id=row['id']) }}" method="POST"
+              onsubmit="return confirm('Delete this {{ entity.label|lower }}?');">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-secondary btn-danger">Delete</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+{% for title, fields in entity.sections %}
+<div class="detail-card">
+    <div class="detail-card-title">{{ title }}</div>
+    <div class="detail-grid">
+        {% for field in fields if field.type != 'password' %}
+        <div class="detail-item {{ 'detail-wide' if field.type == 'textarea' else '' }}">
+            <span class="detail-label">{{ field.label }}</span>
+            <span class="detail-value {{ 'pre' if field.type == 'textarea' else '' }}">{{ render(entity, row, field.name) }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endfor %}
+
+{% if entity.table == 'assets' %}
+    {% include '_assignment.html' %}
+{% elif entity.key == 'purchase_order' %}
+    {% include '_po_lines.html' %}
+{% elif entity.key == 'audit' %}
+    {% include '_audit.html' %}
+{% endif %}
+
+
+{% if entity.key == 'ticket' %}
+<div class="detail-card">
+    <div class="detail-card-title">Follow-ups</div>
+    {% for f in followups %}
+    <div class="followup {{ 'followup-solution' if f['is_solution'] else '' }}">
+        <div class="followup-meta">
+            <strong>{{ f['who'] }}</strong> · {{ f['date_added'] }}
+            {% if f['is_solution'] %}<span class="status-badge ticket-status-4">Solution</span>{% endif %}
+        </div>
+        <div class="pre">{{ f['content'] }}</div>
+    </div>
+    {% else %}
+    <p class="muted">No follow-ups yet.</p>
+    {% endfor %}
+
+    {% if row['status'] != 5 %}
+    <form action="{{ url_for('add_followup', item_id=row['id']) }}" method="POST" class="followup-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label for="content">Add a follow-up</label>
+            <textarea id="content" name="content" rows="3" required></textarea>
+        </div>
+        <div class="followup-actions">
+            {% if staff %}
+            <select name="status" aria-label="Set status">
+                {% for num, name in TICKET_STATUSES %}
+                <option value="{{ num }}" {{ 'selected' if row['status'] == num else '' }}>{{ name }}</option>
+                {% endfor %}
+            </select>
+            <label class="checkbox"><input type="checkbox" name="is_solution"> Mark as solution</label>
+            {% endif %}
+            <button type="submit" class="btn-primary">Add</button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endif %}
+
+{% for title, items in related if items %}
+<div class="detail-card">
+    <div class="detail-card-title">{{ title }} ({{ items|length }})</div>
+    <ul class="related-list">
+        {% for url, label, meta in items %}
+        <li><a href="{{ url }}">{{ label }}</a> <span class="muted">{{ meta }}</span></li>
+        {% endfor %}
+    </ul>
+</div>
+{% endfor %}
+
+{% if history %}
+<div class="detail-card">
+    <div class="detail-card-title">History</div>
+    <table class="data-table history-table">
+        <thead><tr><th>Date</th><th>User</th><th>Action</th><th>Changes</th></tr></thead>
+        <tbody>
+            {% for h in history %}
+            <tr>
+                <td>{{ h['date_added'] }}</td>
+                <td>{{ h['who'] }}</td>
+                <td>{{ h['action'] }}</td>
+                <td class="pre">{{ h['detail'] or '' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

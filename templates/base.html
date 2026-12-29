@@ -7,36 +7,57 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+{% if g.user %}
     <div class="layout">
         <aside class="sidebar">
             <div class="sidebar-brand">
                 <span class="brand-mark">IT</span>
-                <span class="brand-name">Asset Manager</span>
+                <a href="{{ url_for('dashboard') }}" class="brand-name">Asset Manager</a>
             </div>
+
+            <form action="{{ url_for('search') }}" method="GET" class="sidebar-search">
+                <input type="search" name="q" placeholder="Search everything..." value="{{ request.args.get('q', '') if request.endpoint == 'search' else '' }}">
+            </form>
+
             <nav class="sidebar-nav">
-                <a href="{{ url_for('list_assets') }}" class="sidebar-link {{ 'active' if request.endpoint in ['list_assets', 'view_asset'] else '' }}">
-                    Assets
-                </a>
-                <a href="{{ url_for('add_asset') }}" class="sidebar-link {{ 'active' if request.endpoint == 'add_asset' else '' }}">
-                    Add Asset
-                </a>
+                <a href="{{ url_for('dashboard') }}" class="sidebar-link {{ 'active' if request.endpoint == 'dashboard' else '' }}">Dashboard</a>
+                {% for group, items in menu %}
+                    <div class="sidebar-group">{{ group }}</div>
+                    {% for e in items %}
+                        <a href="{{ url_for('list_items', entity=e) }}"
+                           class="sidebar-link {{ 'active' if request.view_args and request.view_args.get('entity') is defined and request.view_args.get('entity').key == e.key else '' }}">
+                            {{ e.plural }}
+                        </a>
+                    {% endfor %}
+                {% endfor %}
+                {% if staff %}
+                    <div class="sidebar-group">Reports</div>
+                    <a href="{{ url_for('alerts') }}" class="sidebar-link {{ 'active' if request.endpoint == 'alerts' else '' }}">Alerts</a>
+                    <a href="{{ url_for('quality') }}" class="sidebar-link {{ 'active' if request.endpoint == 'quality' else '' }}">Data quality</a>
+                    <a href="{{ url_for('cost_report') }}" class="sidebar-link {{ 'active' if request.endpoint == 'cost_report' else '' }}">Costs</a>
+                {% endif %}
             </nav>
-            <div class="sidebar-footer">Standalone build · v0.2</div>
+
+            <div class="sidebar-footer">
+                <a href="{{ url_for('account') }}" class="sidebar-user">{{ g.user['login'] }}</a>
+                <span class="sidebar-role">{{ g.user['role'] }}</span>
+                <form action="{{ url_for('logout') }}" method="POST">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                    <button type="submit" class="link-muted">Log out</button>
+                </form>
+            </div>
         </aside>
 
         <main class="main-content">
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    <div class="flash-stack">
-                        {% for category, message in messages %}
-                            <div class="flash flash-{{ category }}">{{ message }}</div>
-                        {% endfor %}
-                    </div>
-                {% endif %}
-            {% endwith %}
-
+            {% include '_flash.html' %}
             {% block content %}{% endblock %}
         </main>
     </div>
+{% else %}
+    <main class="auth-page">
+        {% include '_flash.html' %}
+        {% block auth %}{% endblock %}
+    </main>
+{% endif %}
 </body>
 </html>

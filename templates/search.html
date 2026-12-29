@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Search{% endblock %}
+
+{% block content %}
+<div class="page-header"><h1>Search{% if q %}: {{ q }}{% endif %}</h1></div>
+
+{% if not q %}
+    <p class="muted">Type something in the search box.</p>
+{% elif not results %}
+    <p class="muted">No results.</p>
+{% endif %}
+
+{% for entity, rows in results %}
+<div class="detail-card">
+    <div class="detail-card-title">
+        <a href="{{ url_for('list_items', entity=entity, q=q) }}">{{ entity.plural }}</a>
+    </div>
+    <ul class="related-list">
+        {% for row in rows %}
+        <li><a href="{{ url_for('show_item', entity=entity, item_id=row['id']) }}">{{ row['title'] or '#' ~ row['id'] }}</a></li>
+        {% endfor %}
+    </ul>
+</div>
+{% endfor %}
+{% endblock %}

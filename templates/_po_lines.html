@@ -1,0 +1,63 @@
+<div class="detail-card">
+    <div class="detail-card-title">Order lines</div>
+
+    {% if lines %}
+    <table class="data-table">
+        <thead>
+            <tr><th>Description</th><th>Type</th><th>Qty</th><th>Unit cost</th><th>Warranty</th><th>Received</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+            {% for line in lines %}
+            {% set remaining = line['quantity'] - line['received'] %}
+            <tr>
+                <td>{{ line['description'] }}</td>
+                <td>{{ line['itemtype'] }}</td>
+                <td>{{ line['quantity'] }}</td>
+                <td>{{ '%.2f'|format(line['unit_cost']) if line['unit_cost'] is not none else '—' }}</td>
+                <td>{{ line['warranty_months'] ~ ' mo' if line['warranty_months'] else '—' }}</td>
+                <td>{{ line['received'] }} / {{ line['quantity'] }}</td>
+                <td>
+                    {% if remaining > 0 and row['status'] in ['Ordered', 'Partially received'] %}
+                    <form action="{{ url_for('receive_po_line', item_id=row['id'], line_id=line['id']) }}" method="POST" class="receive-form">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                        <input type="number" name="quantity" min="1" max="{{ remaining }}" value="{{ remaining }}" aria-label="Quantity received">
+                        <textarea name="serials" rows="2" placeholder="Serial numbers, one per line (optional)" aria-label="Serial numbers"></textarea>
+                        <button type="submit" class="btn-primary">Receive</button>
+                    </form>
+                    {% endif %}
+                    {% if not line['received'] and row['status'] not in ['Received', 'Cancelled'] %}
+                    <form action="{{ url_for('delete_po_line', item_id=row['id'], line_id=line['id']) }}" method="POST"
+                          onsubmit="return confirm('Delete this line?');">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                        <button type="submit" class="link-danger">Delete</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p class="muted">Order total: <strong>{{ '%.2f'|format(po_total) }}</strong></p>
+    {% else %}
+    <p class="muted">No lines yet.</p>
+    {% endif %}
+
+    {% if row['status'] == 'Draft' %}
+    <p class="muted">Set the status to "Ordered" when the order is placed. Items can be received once it is.</p>
+    {% endif %}
+
+    {% if row['status'] not in ['Received', 'Cancelled'] %}
+    <form action="{{ url_for('add_po_line', item_id=row['id']) }}" method="POST" class="line-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="text" name="description" placeholder="Description, e.g. Dell Latitude 5440" required aria-label="Description">
+        <select name="itemtype" aria-label="Item type">
+            {% for e in asset_types %}<option value="{{ e.key }}">{{ e.label }}</option>{% endfor %}
+        </select>
+        <input type="number" name="quantity" min="1" placeholder="Qty" required aria-label="Quantity">
+        <input type="number" name="unit_cost" min="0" step="any" placeholder="Unit cost" aria-label="Unit cost">
+        <input type="number" name="warranty_months" min="0" placeholder="Warranty (months)" aria-label="Warranty months">
+        <input type="number" name="depreciation_months" min="0" placeholder="Depreciation (months)" aria-label="Depreciation months">
+        <button type="submit" class="btn-secondary">Add line</button>
+    </form>
+    {% endif %}
+</div>

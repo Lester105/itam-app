@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Import preview{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>
+        <a href="{{ url_for('list_items', entity=entity) }}" class="crumb">{{ entity.plural }}</a>
+        / Import preview
+    </h1>
+</div>
+
+<form method="POST" action="{{ url_for('import_preview', entity=entity, token=token) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+    <div class="stat-row">
+        <div class="stat-card"><span class="stat-value">{{ result.created }}</span><span class="stat-label">Would be created</span></div>
+        <div class="stat-card"><span class="stat-value">{{ result.duplicates }}</span><span class="stat-label">Duplicates (skipped)</span></div>
+        <div class="stat-card"><span class="stat-value">{{ result.errors }}</span><span class="stat-label">Rows with errors</span></div>
+        <div class="stat-card"><span class="stat-value">{{ total }}</span><span class="stat-label">Rows in file</span></div>
+    </div>
+
+    <div class="detail-card">
+        <div class="detail-card-title">Match columns to fields</div>
+        <table class="data-table">
+            <thead><tr><th>CSV column</th><th>Examples</th><th>Import into</th></tr></thead>
+            <tbody>
+                {% for title in header %}
+                {% set index = loop.index0 %}
+                <tr>
+                    <td>{{ title }}</td>
+                    <td class="muted">{% for row in sample %}{{ row[index] if index < row|length else '' }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+                    <td>
+                        <select name="map_{{ index }}" aria-label="Field for {{ title }}">
+                            <option value="">Ignore this column</option>
+                            {% for field in targets %}
+                            <option value="{{ field.name }}" {{ 'selected' if mapping.get(index) == field.name else '' }}>{{ field.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if result.messages %}
+    <div class="detail-card">
+        <div class="detail-card-title">Rows that will be skipped</div>
+        <table class="data-table history-table">
+            <thead><tr><th>Line</th><th>Reason</th><th>Details</th></tr></thead>
+            <tbody>
+                {% for line, kind, text in result.messages %}
+                <tr><td>{{ line }}</td><td>{{ 'Duplicate' if kind == 'duplicate' else 'Error' }}</td><td>{{ text }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% if result.messages|length == 200 %}<p class="muted">Only the first 200 are shown.</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="form-actions">
+        <button type="submit" name="do" value="preview" class="btn-secondary">Update preview</button>
+        <button type="submit" name="do" value="import" class="btn-primary" {{ 'disabled' if not result.created else '' }}>
+            Import {{ result.created }} item(s)
+        </button>
+        <a href="{{ url_for('list_items', entity=entity) }}" class="btn-secondary">Cancel</a>
+    </div>
+</form>
+{% endblock %}

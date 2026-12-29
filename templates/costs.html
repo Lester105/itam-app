@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Costs{% endblock %}
+
+{% macro cost_table(title, rows) %}
+<div class="detail-card">
+    <div class="detail-card-title">{{ title }}</div>
+    <table class="data-table">
+        <thead><tr><th>{{ title|replace('By ', '')|capitalize }}</th><th>Items</th><th>Purchase cost</th><th>Current value</th></tr></thead>
+        <tbody>
+            {% for name, e in rows %}
+            <tr>
+                <td>{{ name }}</td>
+                <td>{{ e.count }}</td>
+                <td>{{ '%.2f'|format(e.cost) }}</td>
+                <td>{{ '%.2f'|format(e.value) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty-row">No items with a purchase cost.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-header"><h1>Costs and depreciation</h1></div>
+
+<div class="stat-row">
+    <div class="stat-card"><span class="stat-value">{{ total.count }}</span><span class="stat-label">Items with a cost</span></div>
+    <div class="stat-card"><span class="stat-value">{{ '%.2f'|format(total.cost) }}</span><span class="stat-label">Purchase cost</span></div>
+    <div class="stat-card"><span class="stat-value">{{ '%.2f'|format(total.value) }}</span><span class="stat-label">Current value</span></div>
+</div>
+
+<p class="muted">
+    Straight-line depreciation to zero over each item's depreciation period, counted from its purchase date.
+    Items without a purchase date or depreciation period are counted at their purchase cost.
+</p>
+
+{{ cost_table('By type', tables.type) }}
+{{ cost_table('By location', tables.location) }}
+{{ cost_table('By group', tables.group) }}
+{% endblock %}

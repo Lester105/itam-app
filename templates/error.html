@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}{{ error.code }}{% endblock %}
+
+{% macro body() %}
+<div class="page-header"><h1>{{ error.code }} · {{ error.name }}</h1></div>
+<p class="muted">{{ error.description }}</p>
+<p class="muted"><a href="{{ url_for('dashboard') }}">Back to the dashboard</a></p>
+{% endmacro %}
+
+{% block content %}{{ body() }}{% endblock %}
+{% block auth %}{{ body() }}{% endblock %}

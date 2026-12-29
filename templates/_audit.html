@@ -1,0 +1,45 @@
+<div class="detail-card">
+    <div class="detail-card-title">Scanning</div>
+    <div class="stat-row">
+        <div class="stat-card"><span class="stat-value">{{ report.expected }}</span><span class="stat-label">Expected here</span></div>
+        <div class="stat-card"><span class="stat-value">{{ report.found|length }}</span><span class="stat-label">Found</span></div>
+        <div class="stat-card"><span class="stat-value">{{ report.missing|length }}</span><span class="stat-label">Missing</span></div>
+        <div class="stat-card"><span class="stat-value">{{ report.unexpected|length }}</span><span class="stat-label">Not expected here</span></div>
+    </div>
+
+    {% if row['status'] == 'Open' and can_write(entity) %}
+    <form action="{{ url_for('audit_scan', item_id=row['id']) }}" method="POST" class="inline-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="text" name="code" autofocus autocomplete="off" required
+               placeholder="Scan or type serial, inventory number, MAC or name" aria-label="Scan code" class="scan-input">
+        <button type="submit" class="btn-primary">Scan</button>
+    </form>
+    {% elif row['status'] != 'Open' %}
+    <p class="muted">This audit is closed.</p>
+    {% endif %}
+</div>
+
+{% macro asset_table(title, items, show_location) %}
+{% if items %}
+<div class="detail-card">
+    <div class="detail-card-title">{{ title }} ({{ items|length }})</div>
+    <table class="data-table">
+        <thead><tr><th>Name</th><th>Type</th><th>Serial</th>{% if show_location %}<th>Location</th>{% endif %}</tr></thead>
+        <tbody>
+            {% for a in items %}
+            <tr>
+                <td><a href="{{ url_for('show_item', entity=a['itemtype'], item_id=a['id']) }}">{{ a['name'] }}</a></td>
+                <td>{{ a['itemtype'] }}</td>
+                <td>{{ a['serial'] or '—' }}</td>
+                {% if show_location %}<td>{{ a['location'] or '—' }}</td>{% endif %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endmacro %}
+
+{{ asset_table('Missing: expected here but not scanned', report.missing, false) }}
+{{ asset_table('Not expected here: scanned, but recorded in another location', report.unexpected, true) }}
+{{ asset_table('Found', report.found, false) }}

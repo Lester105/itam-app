@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Import {{ entity.plural|lower }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>
+        <a href="{{ url_for('list_items', entity=entity) }}" class="crumb">{{ entity.plural }}</a>
+        / Import from CSV
+    </h1>
+</div>
+
+<form method="POST" enctype="multipart/form-data" class="form-card form-card-wide">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-section-title">Upload a CSV file</div>
+    <p class="muted">
+        The first row must hold column headers. In the next step you match each column to a field and see a
+        preview before anything is saved. Rows whose serial number or MAC address already exists are skipped.
+        Text in status, location, manufacturer, model, user, group and supplier columns is matched by name, and
+        created when missing. Locations can be written as <code>Site &gt; Building &gt; Room</code>.
+    </p>
+    <div class="form-group">
+        <label for="file">CSV file (up to 5000 rows)</label>
+        <input id="file" name="file" type="file" accept=".csv,text/csv" required>
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn-primary">Upload and preview</button>
+        <a href="{{ url_for('list_items', entity=entity) }}" class="btn-secondary">Cancel</a>
+    </div>
+</form>
+{% endblock %}

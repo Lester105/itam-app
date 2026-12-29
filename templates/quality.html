@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Data quality{% endblock %}
+
+{% macro duplicate_table(title, rows) %}
+<div class="detail-card">
+    <div class="detail-card-title">{{ title }} ({{ rows|length }})</div>
+    {% if rows %}
+    <table class="data-table">
+        <thead><tr><th>Value</th><th>Type</th><th>Items</th></tr></thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ r['value'] }}</td>
+                <td>{{ entities[r['itemtype']].label }}</td>
+                <td>
+                    {% for i in r['ids'].split(',') %}
+                    <a href="{{ url_for('show_item', entity=r['itemtype'], item_id=i|int) }}">#{{ i }}</a>{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="muted">None found.</p>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-header"><h1>Data quality</h1></div>
+
+<div class="stat-row">
+    {% for label, n in missing %}
+    <div class="stat-card"><span class="stat-value">{{ n }}</span><span class="stat-label">Items {{ label }}</span></div>
+    {% endfor %}
+</div>
+
+{{ duplicate_table('Duplicate serial numbers', dup_serials) }}
+{{ duplicate_table('Duplicate MAC addresses', dup_macs) }}
+{{ duplicate_table('Duplicate computer names', dup_names) }}
+
+<div class="detail-card">
+    <div class="detail-card-title">Not updated in {{ days }} days ({{ stale|length }})</div>
+    <form method="GET" class="inline-form">
+        <input type="number" name="days" min="1" value="{{ days }}" aria-label="Days">
+        <button type="submit" class="btn-secondary">Change</button>
+    </form>
+    {% if stale %}
+    <table class="data-table">
+        <thead><tr><th>Name</th><th>Type</th><th>Serial</th><th>Last change</th></tr></thead>
+        <tbody>
+            {% for a in stale %}
+            <tr>
+                <td><a href="{{ url_for('show_item', entity=a['itemtype'], item_id=a['id']) }}">{{ a['name'] }}</a></td>
+                <td>{{ entities[a['itemtype']].label }}</td>
+                <td>{{ a['serial'] or '—' }}</td>
+                <td>{{ a['last_change'] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p class="muted">Showing up to 100, oldest first.</p>
+    {% endif %}
+</div>
+{% endblock %}
