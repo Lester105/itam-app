@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Labels{% endblock %}
+
+{% block content %}
+<div class="page-header no-print">
+    <h1>Labels ({{ labels|length }})</h1>
+    <div class="header-actions">
+        <button type="button" class="btn-primary" onclick="window.print()">Print</button>
+        <a href="javascript:history.back()" class="btn-secondary">Back</a>
+    </div>
+</div>
+{% if capped %}<p class="muted no-print">Only the first {{ labels|length }} labels are shown.</p>{% endif %}
+
+<div class="label-sheet">
+    {% for label in labels %}
+    <div class="label">
+        <div class="label-qr">{{ label.qr }}</div>
+        <div class="label-text">
+            <strong>{{ label.tag }}</strong>
+            <span>{{ label.row['name'] }}</span>
+            {% if label.row['serial'] %}<span>S/N {{ label.row['serial'] }}</span>{% endif %}
+            {% if label.row['location'] %}<span>{{ label.row['location'] }}</span>{% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

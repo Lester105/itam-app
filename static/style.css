@@ -487,3 +487,20 @@ a.brand-name { color: var(--text-primary); text-decoration: none; }
 .alert-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--warning); }
 .alert-expired { color: var(--error); }
 code { background: var(--bg-input); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+.label-sheet { display: flex; flex-wrap: wrap; gap: 8px; }
+.label {
+    display: flex; gap: 8px; align-items: center; box-sizing: border-box;
+    width: 64mm; height: 28mm; padding: 2mm 3mm;
+    background: #fff; color: #000; border: 1px dashed #888; border-radius: 3px;
+    break-inside: avoid; overflow: hidden;
+}
+.label-qr svg { display: block; }
+.label-text { display: flex; flex-direction: column; min-width: 0; font-size: 8pt; line-height: 1.25; }
+.label-text strong { font-size: 10pt; }
+.label-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media print {
+    .sidebar, .no-print { display: none !important; }
+    body, .main-content { background: #fff; padding: 0; }
+    .label-sheet { gap: 0; }
+    .label { border: 1px solid #ccc; border-radius: 0; }
+}

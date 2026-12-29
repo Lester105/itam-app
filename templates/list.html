@@ -120,6 +120,7 @@
         {% for name in bulk_options %}
         <option value="{{ name }}">Set {{ column_label(entity, name)|lower }}</option>
         {% endfor %}
+        <option value="labels">Print labels</option>
         <option value="delete">Delete</option>
     </select>
     {% for name, options in bulk_options.items() %}

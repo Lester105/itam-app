@@ -1,4 +1,5 @@
 import os
+import secrets
 import sqlite3
 
 from werkzeug.security import generate_password_hash
@@ -108,12 +109,17 @@ def init_db(conn):
 
     created_admin = False
     if not conn.execute('SELECT 1 FROM users').fetchone():
+        # ITAM_ADMIN_PASSWORD fixes the first password; otherwise a random one is shown once.
+        password = os.environ.get('ITAM_ADMIN_PASSWORD') or secrets.token_urlsafe(9)
         conn.execute(
             "INSERT INTO users (login, password, realname, role, active) "
             "VALUES ('admin', ?, 'Administrator', 'super-admin', 1)",
-            (generate_password_hash('admin'),),
+            (generate_password_hash(password),),
         )
         created_admin = True
+        if not os.environ.get('ITAM_ADMIN_PASSWORD'):
+            print(f'Created account "admin" with password: {password}\n'
+                  'Change it under My account after logging in.')
     conn.commit()
     return created_admin
 

@@ -33,6 +33,8 @@ Every record keeps a history of changes. A global search box is in the sidebar.
 | **Purchase orders** | Management > Purchase orders | Add lines (type, quantity, unit cost, warranty and depreciation months). Once the order is *Ordered*, receive items against a line, optionally with serial numbers. Each received item becomes an asset in *Storage* with cost and warranty filled in. The order becomes *Partially received* or *Received* |
 | **Alerts** | Reports > Alerts | Warranties, licenses and contracts that are expired or end within 90 days. *Create tickets* opens one ticket per asset whose warranty ends within 30 days (never twice for the same asset) |
 | **Audits** | Tools > Audits | Pick a location and scan serial / inventory number / MAC / name. The audit lists what was found, what is missing (expected there but not scanned) and what was scanned but belongs elsewhere. Retired and Disposed items are not expected |
+| **Labels** | *Print label* on an asset, or *Print labels* in the bulk bar | A printable sheet of 64 x 28 mm labels, each with a QR code, the inventory number, name, serial and location. Assets without an inventory number get `ITAM-000123` (their id) the first time they are printed. Scanning the QR code with a scanner or phone gives that number, which the audit scan box accepts. Up to 200 per sheet |
+| **Email alerts** | `send_alerts.py` | A daily email digest of warranties, licenses and contracts that end within 30 days, to technicians and administrators that have an email address. See below |
 
 All of these are for technicians and super-admins; self-service users cannot see them.
 
@@ -45,14 +47,50 @@ Profiles:
 ## Getting started
 
 ```bash
-pip install flask
+pip install -r requirements.txt
 python itam_app.py
 ```
 
-Open <http://127.0.0.1:5050> and log in with **admin / admin**, then change the password under *My account*.
+Open <http://127.0.0.1:5050>. On the first run the app creates the account `admin` with a **random password
+and prints it in the terminal** (once). Log in and change it under *My account*. To choose the first password
+yourself, set `ITAM_ADMIN_PASSWORD` before the first run.
 
 The database (`itam.db`) and the session key (`secret.key`) are created on first run.
 Set `ITAM_DB` or `ITAM_SECRET_KEY` to override them.
+
+### Running it for other people
+
+- The Flask debugger is off. It lets anyone who can reach the page run code, so only turn it on
+  (`ITAM_DEBUG=1`) on your own machine.
+- Five wrong passwords for the same login from the same address lock that login for 15 minutes. The count is kept
+  in memory, so it resets when the app restarts.
+- For real use, serve it with a production server instead of `python itam_app.py`, for example
+  `pip install waitress` then `waitress-serve --port 5050 itam_app:app`, behind HTTPS.
+- Back up `itam.db` regularly (copy the file while the app is idle).
+
+### Email alerts
+
+Set the mail server, then run `send_alerts.py` once a day (Windows Task Scheduler or cron):
+
+```bash
+export ITAM_SMTP_HOST=mail.example.com ITAM_SMTP_USER=alerts@example.com ITAM_SMTP_PASSWORD=...
+python send_alerts.py --dry-run   # show the message and the recipients
+python send_alerts.py             # send it
+```
+
+Optional: `ITAM_SMTP_PORT` (587), `ITAM_SMTP_FROM`, `ITAM_SMTP_SSL=1` for implicit TLS (port 465, otherwise STARTTLS is
+used), `ITAM_URL` to add a link to the Alerts page, and `--days N` to look further ahead. Nothing is sent when
+there is nothing to report. Recipients are the active technicians and super-admins with an email address on their
+user record.
+
+### Tests
+
+```bash
+python -m unittest discover tests
+```
+
+The tests run the whole app against a temporary copy of the sample data (`assets.db`); `itam.db` is not touched.
+They also run on GitHub for every push.
 
 ## Importing existing data
 
@@ -73,6 +111,8 @@ separate items connected to that computer, and site / location / area become a L
 | `db.py` | Table creation (generated from `entities.py`), seed data, history log |
 | `itam_app.py` | Login, CSRF protection, generic list / detail / form / delete pages, tickets, dashboard, search |
 | `import_csv.py` | Legacy data import |
+| `send_alerts.py` | Email digest of expiring warranties, licenses and contracts |
+| `tests/` | End-to-end tests (`python -m unittest discover tests`) |
 | `templates/`, `static/` | Jinja templates and CSS |
 
 To add a new item type, add an `Entity` in `entities.py`; its table, pages, menu entry, search and export come with it.
@@ -80,5 +120,5 @@ To add a new item type, add an `Entity` in `entities.py`; its table, pages, menu
 ## Not included
 
 Multi-entity tenancy, problems/changes, planning, knowledge base, rules, plugins, LDAP login, email collection,
-network inventory agents, documents/attachments, email notifications (alerts are shown in the app and can raise
-tickets, but nothing is emailed), barcode label printing, and approval workflows.
+network inventory agents, documents/attachments, approval workflows, camera scanning in the browser, and emails
+other than the alert digest (for example ticket assignments).

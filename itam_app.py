@@ -7,6 +7,7 @@ import re
 import secrets
 import sqlite3
 import tempfile
+import time
 from datetime import date
 
 from flask import (
@@ -15,6 +16,9 @@ from flask import (
 )
 from werkzeug.routing import BaseConverter
 from werkzeug.security import check_password_hash, generate_password_hash
+
+import segno
+from markupsafe import Markup
 
 import db
 from entities import (
@@ -246,18 +250,39 @@ def template_globals():
 # Login / account
 # --------------------------------------------------------------------------
 
+# Failed logins per (address, login), kept in memory: five misses lock that pair for 15 minutes.
+FAILED_LOGINS = {}
+MAX_FAILED_LOGINS = 5
+LOGIN_LOCK_SECONDS = 900
+
+
+def recent_failures(key):
+    cutoff = time.time() - LOGIN_LOCK_SECONDS
+    FAILED_LOGINS[key] = [t for t in FAILED_LOGINS.get(key, []) if t > cutoff]
+    if not FAILED_LOGINS[key]:
+        del FAILED_LOGINS[key]
+        return 0
+    return len(FAILED_LOGINS[key])
+
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
+        name = request.form.get('login', '').strip()
+        key = (request.remote_addr, name.lower())
+        if recent_failures(key) >= MAX_FAILED_LOGINS:
+            flash('Too many failed attempts. Try again in 15 minutes.', 'error')
+            return render_template('login.html'), 429
         user = get_db().execute(
-            'SELECT * FROM users WHERE login = ? AND active = 1',
-            (request.form.get('login', '').strip(),),
+            'SELECT * FROM users WHERE login = ? AND active = 1', (name,),
         ).fetchone()
         if user and user['password'] and check_password_hash(
                 user['password'], request.form.get('password', '')):
+            FAILED_LOGINS.pop(key, None)
             session.clear()
             session['uid'] = user['id']
             return redirect(url_for('dashboard'))
+        FAILED_LOGINS.setdefault(key, []).append(time.time())
         flash('Incorrect login or password.', 'error')
     return render_template('login.html')
 
@@ -331,12 +356,12 @@ def dashboard():
         ).fetchall()
         data['warranties'] = conn.execute(
             "SELECT id, itemtype, name, serial, warranty_end FROM assets "
-            "WHERE warranty_end BETWEEN date('now') AND date('now', '+90 days') "
+            "WHERE warranty_end BETWEEN date('now', 'localtime') AND date('now', 'localtime', '+90 days') "
             "ORDER BY warranty_end LIMIT 8"
         ).fetchall()
         data['licenses'] = conn.execute(
             "SELECT id, name, expire_date FROM licenses "
-            "WHERE expire_date BETWEEN date('now') AND date('now', '+90 days') "
+            "WHERE expire_date BETWEEN date('now', 'localtime') AND date('now', 'localtime', '+90 days') "
             "ORDER BY expire_date LIMIT 8"
         ).fetchall()
     return render_template('dashboard.html', **data)
@@ -1024,6 +1049,9 @@ def bulk_action(entity):
         flash('Select at least one item.', 'error')
         return redirect(back)
 
+    if action == 'labels':
+        return labels_page(conn, ids)
+
     done, failed = 0, []
     for item_id in ids:
         row = find_row(entity, item_id)
@@ -1179,6 +1207,19 @@ def run_import(conn, entity, data_rows, mapping, commit):
     return result
 
 
+def remove_old_imports(max_age=86400):
+    """Uploads that were never imported or cancelled are deleted after a day."""
+    folder = tempfile.gettempdir()
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        if re.fullmatch(r'itam_import_[0-9a-f]{32}\.csv', name) \
+                and time.time() - os.path.getmtime(path) > max_age:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+
 def import_path(token):
     if not re.fullmatch(r'[0-9a-f]{32}', token):
         abort(404)
@@ -1220,6 +1261,7 @@ def import_upload(entity):
             elif len(rows) > 5001:
                 flash('At most 5000 rows can be imported at a time.', 'error')
             else:
+                remove_old_imports()
                 token = secrets.token_hex(16)
                 with open(import_path(token), 'w', newline='', encoding='utf-8') as handle:
                     csv.writer(handle).writerows(rows)
@@ -1349,9 +1391,9 @@ def expiring(conn, table, column, label_sql):
     """Rows whose date `column` is up to 90 days ahead or already past (bounded)."""
     return conn.execute(
         f'SELECT t.id, {label_sql} AS label, t.{column} AS due, '
-        f"CAST(julianday(t.{column}) - julianday(date('now')) AS INTEGER) AS days "
+        f"CAST(julianday(t.{column}) - julianday(date('now', 'localtime')) AS INTEGER) AS days "
         f"FROM {table} t WHERE t.{column} IS NOT NULL AND t.{column} != '' "
-        f"AND t.{column} <= date('now', '+90 days') AND t.{column} >= date('now', '-365 days') "
+        f"AND t.{column} <= date('now', 'localtime', '+90 days') AND t.{column} >= date('now', 'localtime', '-365 days') "
         f'ORDER BY t.{column} LIMIT 500'
     ).fetchall()
 
@@ -1359,10 +1401,10 @@ def expiring(conn, table, column, label_sql):
 def warranty_rows(conn):
     return conn.execute(
         'SELECT t.id, t.itemtype, t.name AS label, t.warranty_end AS due, '
-        "CAST(julianday(t.warranty_end) - julianday(date('now')) AS INTEGER) AS days "
+        "CAST(julianday(t.warranty_end) - julianday(date('now', 'localtime')) AS INTEGER) AS days "
         'FROM assets t LEFT JOIN dropdowns s ON s.id = t.state_id '
         "WHERE t.warranty_end IS NOT NULL AND t.warranty_end != '' "
-        "AND t.warranty_end <= date('now', '+90 days') AND t.warranty_end >= date('now', '-365 days') "
+        "AND t.warranty_end <= date('now', 'localtime', '+90 days') AND t.warranty_end >= date('now', 'localtime', '-365 days') "
         "AND COALESCE(s.name, '') NOT IN ('Retired', 'Disposed') "
         'ORDER BY t.warranty_end LIMIT 500'
     ).fetchall()
@@ -1621,14 +1663,50 @@ def audit_scan(item_id):
     return redirect(url_for('show_item', entity=entity, item_id=item_id))
 
 
+# --------------------------------------------------------------------------
+# Labels: an inventory number and a QR code per asset, for printing
+# --------------------------------------------------------------------------
+
+MAX_LABELS = 200
+
+
+def labels_page(conn, ids):
+    """Give every asset an inventory number if it has none, then show printable labels."""
+    labels = []
+    for item_id in ids[:MAX_LABELS]:
+        row = conn.execute(
+            'SELECT a.id, a.itemtype, a.name, a.serial, a.otherserial, loc.completename AS location '
+            'FROM assets a LEFT JOIN dropdowns loc ON loc.id = a.location_id WHERE a.id = ?',
+            (item_id,),
+        ).fetchone()
+        if row is None:
+            continue
+        tag = row['otherserial']
+        if not tag:
+            tag = f'ITAM-{row["id"]:06d}'
+            conn.execute('UPDATE assets SET otherserial = ? WHERE id = ?', (tag, row['id']))
+            db.write_log(conn, row['itemtype'], row['id'], g.user['id'], 'updated',
+                         f'Inventory number: {tag}')
+        qr = segno.make(tag, error='m').svg_inline(scale=3, border=0)
+        labels.append({'row': row, 'tag': tag, 'qr': Markup(qr)})
+    conn.commit()
+    if not labels:
+        flash('Select at least one asset.', 'error')
+        return redirect(url_for('dashboard'))
+    return render_template('labels.html', labels=labels, capped=len(ids) > MAX_LABELS)
+
+
+@app.route('/labels', methods=['POST'])
+def print_labels():
+    require_staff()
+    ids = [int(i) for i in request.form.getlist('ids') if i.isdigit()]
+    return labels_page(get_db(), ids)
+
 
 # --------------------------------------------------------------------------
 
 db.init_db(db.connect())
 
 if __name__ == '__main__':
-    conn = db.connect()
-    if db.init_db(conn):
-        print('Created default account: admin / admin  (change it under My account)')
-    conn.close()
-    app.run(debug=True, port=5050, use_reloader=False)
+    # The debugger lets anyone who can reach the page run code, so it is opt-in.
+    app.run(debug=os.environ.get('ITAM_DEBUG') == '1', port=5050, use_reloader=False)

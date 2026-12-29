@@ -18,6 +18,13 @@
             <a href="{{ url_for('create_item', entity='peripheral', parent_id=row['id']) }}" class="btn-secondary">+ Peripheral</a>
             {% endif %}
             <a href="{{ url_for('create_item', entity='ticket', asset_id=row['id']) }}" class="btn-secondary">+ Ticket</a>
+            {% if staff %}
+            <form action="{{ url_for('print_labels') }}" method="POST">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <input type="hidden" name="ids" value="{{ row['id'] }}">
+                <button type="submit" class="btn-secondary">Print label</button>
+            </form>
+            {% endif %}
         {% endif %}
         {% if can_write(entity) %}
         <a href="{{ url_for('edit_item', entity=entity, item_id=row['id']) }}" class="btn-primary">Edit</a>
